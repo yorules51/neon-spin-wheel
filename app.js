@@ -20,32 +20,47 @@ let isJoiningOpen = false;
 let drumFade = null;
 let lastTickIndex = -1;
 
-function playDrums() {
-    const bg = document.getElementById('bgMusic');
+function playDrums(id = 'bgMusic') {
+    const bg = document.getElementById(id);
     if (!bg) return;
+
+    // If ALREADY playing the same track, just ensure volume is up
+    if (!bg.paused && bg.volume > 0.1) {
+        bg.volume = 0.5;
+        return;
+    }
+
+    // Stop and reset other channel (even if it's the same URL, we treat them as separate channels)
+    const otherId = id === 'bgMusic' ? 'sessionMusic' : 'bgMusic';
+    const other = document.getElementById(otherId);
+    if (other && other !== bg) {
+        other.pause();
+        other.currentTime = 0;
+    }
+
     clearInterval(drumFade);
+    bg.volume = 0;
     bg.play().catch(() => { });
+
     drumFade = setInterval(() => {
-        if (bg.volume < 0.2) {
-            bg.volume = Math.min(0.2, bg.volume + 0.05);
+        if (bg.volume < 0.7) {
+            bg.volume = Math.min(0.7, bg.volume + 0.1);
         } else {
             clearInterval(drumFade);
         }
-    }, 100);
+    }, 50);
 }
 
 function stopDrums() {
-    const bg = document.getElementById('bgMusic');
-    if (!bg) return;
     clearInterval(drumFade);
-    drumFade = setInterval(() => {
-        if (bg.volume > 0.05) {
-            bg.volume = Math.max(0, bg.volume - 0.05);
-        } else {
+    ['bgMusic', 'sessionMusic'].forEach(id => {
+        const bg = document.getElementById(id);
+        if (bg) {
             bg.pause();
-            clearInterval(drumFade);
+            bg.currentTime = 0;
+            bg.volume = 0;
         }
-    }, 80);
+    });
 }
 
 // Generate unique Room ID
@@ -142,14 +157,20 @@ function updateUserList() {
 timePills.forEach(pill => {
     pill.addEventListener('click', () => {
         if (!isJoiningOpen) {
-            // Unlock audio context on interaction
-            document.getElementById('tickSound').play().then(() => {
-                document.getElementById('tickSound').pause();
-            }).catch(() => { });
+            // Unlock ALL audio channels on first interaction
+            ['tickSound', 'winSound', 'joinSound', 'bgMusic', 'sessionMusic'].forEach(id => {
+                const a = document.getElementById(id);
+                if (a) {
+                    a.play().then(() => {
+                        a.pause();
+                        a.currentTime = 0;
+                    }).catch(() => { });
+                }
+            });
 
             timePills.forEach(p => p.classList.remove('active'));
             pill.classList.add('active');
-            playDrums(); // Start drums on interaction
+            playDrums('bgMusic'); // Lobby drums
             timerSeconds = parseInt(pill.getAttribute('data-value'));
             const m = Math.floor(timerSeconds / 60);
             const s = timerSeconds % 60;
@@ -164,8 +185,8 @@ startTimerBtn.addEventListener('click', () => {
     timePills.forEach(p => p.style.pointerEvents = 'none');
     let secondsLeft = timerSeconds;
 
-    // Start background music
-    playDrums();
+    // Switch to Intense Session Drums
+    playDrums('sessionMusic');
 
     const interval = setInterval(() => {
         secondsLeft--;
@@ -234,7 +255,7 @@ spinBtn.addEventListener('click', () => {
     if (isSpinning) return;
     isSpinning = true;
 
-    // Fade out background music for focus
+    // Fade out whatever is playing
     stopDrums();
 
     // Initial velocity - higher for faster spin
@@ -258,9 +279,9 @@ function animateSpin() {
         if (currentTickIndex !== lastTickIndex) {
             const tick = document.getElementById('tickSound');
             tick.currentTime = 0;
-            tick.volume = 1.0; // Max out tick volume
-            // Pitch shift based on speed
-            tick.playbackRate = Math.min(2.5, 0.8 + (spinSpeed * 1.5));
+            tick.volume = 0.8;
+            // Fixed playbackRate to prevent "zapping"
+            tick.playbackRate = 1.0;
             tick.play().catch(() => { });
             lastTickIndex = currentTickIndex;
         }
@@ -287,7 +308,11 @@ function determineWinner() {
 function showWinner(winner) {
     winnerDisplay.textContent = winner.name;
     winnerOverlay.style.display = 'flex';
-    document.getElementById('winSound').play();
+
+    const winSnd = document.getElementById('winSound');
+    winSnd.currentTime = 0;
+    winSnd.volume = 1.0;
+    winSnd.play().catch(e => console.log("Win sound blocked", e));
 
     // Update History
     const historyList = document.getElementById('historyList');
@@ -326,8 +351,8 @@ function closeWinner() {
         lastWinnerId = null;
     }
 
-    // Resume high tension drums
-    playDrums();
+    // Resume intense drums if still in session, or lobby drums if reset
+    playDrums('sessionMusic');
 }
 
 function resetWheel() {
@@ -344,8 +369,8 @@ function resetWheel() {
     peer = new Peer(roomId);
     initPeer();
 
-    // Restart background music
-    playDrums();
+    // Restart lobby background music
+    playDrums('bgMusic');
 
     // Show QR overlay again
     const qrOverlay = document.getElementById('qrOverlay');
