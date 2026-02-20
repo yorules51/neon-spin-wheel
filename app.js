@@ -17,33 +17,40 @@ let timerSeconds = 60; // Default join time
 let isJoiningOpen = false;
 
 // Generate unique Room ID
-const roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-const peer = new Peer(roomId);
+let roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+let peer = new Peer(roomId);
 
-peer.on('open', (id) => {
-    console.log('Room ID:', id);
-    generateQRCode(id);
-});
-
-peer.on('connection', (conn) => {
-    conn.on('data', (data) => {
-        if (data.type === 'JOIN') {
-            if (!isJoiningOpen) {
-                conn.send({ type: 'ERROR', message: 'Joining is closed' });
-                return;
-            }
-            if (participants.some(p => p.name.toLowerCase() === data.name.toLowerCase())) {
-                conn.send({ type: 'ERROR', message: 'Name already taken' });
-                return;
-            }
-            participants.push({ id: conn.peer, name: data.name, conn: conn });
-            updateUserList();
-            document.getElementById('joinSound').play().catch(() => { });
-            conn.send({ type: 'JOIN_SUCCESS', name: data.name });
-            drawWheel();
-        }
+function initPeer() {
+    peer.on('open', (id) => {
+        console.log('Room ID:', id);
+        generateQRCode(id);
     });
-});
+
+    peer.on('connection', (conn) => {
+        conn.on('data', (data) => {
+            if (data.type === 'JOIN') {
+                if (!isJoiningOpen) {
+                    conn.send({ type: 'ERROR', message: 'Joining is closed' });
+                    return;
+                }
+                if (participants.some(p => p.name.toLowerCase() === data.name.toLowerCase())) {
+                    conn.send({ type: 'ERROR', message: 'Name already taken' });
+                    return;
+                }
+                participants.push({ id: conn.peer, name: data.name, conn: conn });
+                updateUserList();
+                document.getElementById('joinSound').play().catch(() => { });
+
+                // NOTIFY USER ON THEIR DEVICE HE JOINED
+                conn.send({ type: 'JOIN_SUCCESS', name: data.name });
+
+                drawWheel();
+            }
+        });
+    });
+}
+
+initPeer();
 
 function generateQRCode(id) {
     const url = new URL(window.location.href);
@@ -234,6 +241,18 @@ function showWinner(winner) {
     winnerOverlay.style.display = 'flex';
     document.getElementById('winSound').play();
 
+    // Update History
+    const historyList = document.getElementById('historyList');
+
+    // Remove highlight from previous winners
+    const previousWinners = historyList.querySelectorAll('.latest-winner');
+    previousWinners.forEach(el => el.classList.remove('latest-winner'));
+
+    const li = document.createElement('li');
+    li.textContent = `🏆 ${winner.name}`;
+    li.classList.add('latest-winner');
+    historyList.prepend(li); // Most recent at top
+
     // Celebrity Confetti
     confetti({
         particleCount: 200,
@@ -250,10 +269,18 @@ function closeWinner() {
 }
 
 function resetWheel() {
+    // Disconnect old session
+    if (peer) peer.destroy();
+
     participants = [];
     updateUserList();
     rotation = 0;
     isJoiningOpen = false;
+
+    // Re-init Peer with NEW ID
+    roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    peer = new Peer(roomId);
+    initPeer();
 
     // Show QR overlay again
     const qrOverlay = document.getElementById('qrOverlay');

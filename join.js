@@ -43,7 +43,12 @@ joinBtn.addEventListener('click', () => {
 
     conn.on('data', (data) => {
         if (data.type === 'JOIN_SUCCESS') {
-            localStorage.setItem('joinedRoom_' + room, 'true'); // Flag this browser as joined
+            localStorage.setItem('joinedRoom_' + room, 'true');
+
+            // FEEDBACK ON DEVICE
+            document.getElementById('joinSound').play().catch(() => { });
+            if ("vibrate" in navigator) navigator.vibrate(200);
+
             joinForm.style.display = 'none';
             waitScreen.style.display = 'block';
             displayJoinedName.textContent = data.name;
@@ -64,17 +69,23 @@ joinBtn.addEventListener('click', () => {
 function triggerWin() {
     waitScreen.style.display = 'none';
     winScreen.style.display = 'block';
-    document.body.style.background = 'linear-gradient(135deg, #ffd700, #ff8c00)';
+    document.body.style.background = 'linear-gradient(135deg, #ff00ff, #00ffff)';
 
     // Play winning sound on device
     document.getElementById('winSound').play().catch(e => console.log("Sound blocked by browser"));
 
     // VIBRATION Notification - "Shaking their device"
     if ("vibrate" in navigator) {
-        // Vibrate for 1s, pause 0.1s, vibrate 1s...
         navigator.vibrate([1000, 100, 1000, 100, 1000, 100, 2000]);
     } else {
-        // Fallback: visual shaking effect
         document.body.classList.add('shake-effect');
     }
+
+    // AUTO-RESET join screen after 10 seconds so they can see "Ready to Spin" again
+    setTimeout(() => {
+        winScreen.style.display = 'none';
+        waitScreen.style.display = 'block';
+        document.body.style.background = '';
+        document.body.classList.remove('shake-effect');
+    }, 10000);
 }

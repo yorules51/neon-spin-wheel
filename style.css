@@ -248,9 +248,42 @@ button:disabled {
 /* Info Section */
 .info-section {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: 1fr 1fr;
     gap: 2rem;
     width: 100%;
+}
+
+.history-card ul {
+    list-style: none;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.history-card li {
+    padding: 0.8rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.history-card li.latest-winner {
+    color: var(--accent);
+    font-size: 1.2rem;
+    border-bottom-color: var(--accent);
+    text-shadow: 0 0 10px var(--accent);
+    background: rgba(0, 255, 0, 0.1);
+    animation: prizeBlink 1s infinite alternate;
+}
+
+@keyframes prizeBlink {
+    from {
+        box-shadow: inset 0 0 10px rgba(0, 255, 0, 0.1);
+    }
+
+    to {
+        box-shadow: inset 0 0 30px rgba(0, 255, 0, 0.3);
+    }
 }
 
 .qr-card {
