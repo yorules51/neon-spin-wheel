@@ -21,6 +21,15 @@ peer.on('open', (id) => {
 });
 
 joinBtn.addEventListener('click', () => {
+    // UNLOCK AUDIO for mobile browsers
+    const sounds = [document.getElementById('joinSound'), document.getElementById('winSound')];
+    sounds.forEach(s => {
+        s.play().then(() => {
+            s.pause();
+            s.currentTime = 0;
+        }).catch(e => console.log("Audio unlock attempted"));
+    });
+
     // ANTI-CHEAT check
     if (localStorage.getItem('joinedRoom_' + room)) {
         joinStatus.textContent = "You have already joined this wheel session!";
