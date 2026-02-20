@@ -1,0 +1,277 @@
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const spinBtn = document.getElementById('spinBtn');
+const userListEl = document.getElementById('userList');
+const userCountEl = document.getElementById('userCount');
+const roomTimerEl = document.getElementById('roomTimer');
+const startTimerBtn = document.getElementById('startTimerBtn');
+const timePills = document.querySelectorAll('.time-pill');
+const winnerOverlay = document.getElementById('winnerOverlay');
+const winnerDisplay = document.getElementById('winnerDisplay');
+
+let participants = []; // { id, name, connection }
+let isSpinning = false;
+let rotation = 0;
+let spinSpeed = 0;
+let timerSeconds = 60; // Default join time
+let isJoiningOpen = false;
+
+// Generate unique Room ID
+const roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+const peer = new Peer(roomId);
+
+peer.on('open', (id) => {
+    console.log('Room ID:', id);
+    generateQRCode(id);
+});
+
+peer.on('connection', (conn) => {
+    conn.on('data', (data) => {
+        if (data.type === 'JOIN') {
+            if (!isJoiningOpen) {
+                conn.send({ type: 'ERROR', message: 'Joining is closed' });
+                return;
+            }
+            if (participants.some(p => p.name.toLowerCase() === data.name.toLowerCase())) {
+                conn.send({ type: 'ERROR', message: 'Name already taken' });
+                return;
+            }
+            participants.push({ id: conn.peer, name: data.name, conn: conn });
+            updateUserList();
+            document.getElementById('joinSound').play().catch(() => { });
+            conn.send({ type: 'JOIN_SUCCESS', name: data.name });
+            drawWheel();
+        }
+    });
+});
+
+function generateQRCode(id) {
+    const url = new URL(window.location.href);
+    url.pathname = url.pathname.replace('index.html', '') + 'join.html';
+    url.searchParams.set('room', id);
+    const joinUrl = url.toString();
+    console.log('Generating QR for:', joinUrl);
+
+    // Update Text Link Display
+    const joinLinkContainer = document.getElementById('joinLinkContainer');
+    const joinLinkText = document.getElementById('joinLinkText');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+    if (joinLinkText && joinLinkContainer) {
+        joinLinkText.textContent = joinUrl;
+        joinLinkText.href = joinUrl;
+        joinLinkContainer.style.display = 'block';
+
+        copyLinkBtn.onclick = () => {
+            navigator.clipboard.writeText(joinUrl);
+            copyLinkBtn.textContent = 'COPIED!';
+            setTimeout(() => copyLinkBtn.textContent = 'COPY LINK', 2000);
+        };
+    }
+
+    const qrContainer = document.getElementById('qrcode');
+
+    QRCode.toDataURL(joinUrl, {
+        width: 250,
+        margin: 2,
+        color: {
+            dark: "#0f0c29",
+            light: "#ffffff"
+        }
+    }, function (err, url) {
+        if (err) {
+            console.error('QR Error:', err);
+            qrContainer.innerHTML = '<p style="color:red">QR Error</p>';
+            return;
+        }
+        qrContainer.innerHTML = `<img src="${url}" alt="Join QR Code" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">`;
+    });
+}
+
+function updateUserList() {
+    userListEl.innerHTML = '';
+    participants.forEach(p => {
+        const li = document.createElement('li');
+        li.textContent = p.name;
+        userListEl.appendChild(li);
+    });
+    userCountEl.textContent = participants.length;
+    spinBtn.disabled = participants.length < 1;
+}
+
+// Timer Pill Logic
+timePills.forEach(pill => {
+    pill.addEventListener('click', () => {
+        if (!isJoiningOpen) {
+            // Unlock audio context on interaction
+            document.getElementById('tickSound').play().then(() => {
+                document.getElementById('tickSound').pause();
+            }).catch(() => { });
+
+            timePills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            timerSeconds = parseInt(pill.getAttribute('data-value'));
+            const m = Math.floor(timerSeconds / 60);
+            const s = timerSeconds % 60;
+            roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+    });
+});
+
+startTimerBtn.addEventListener('click', () => {
+    isJoiningOpen = true;
+    startTimerBtn.disabled = true;
+    timePills.forEach(p => p.style.pointerEvents = 'none');
+    let secondsLeft = timerSeconds;
+
+    const interval = setInterval(() => {
+        secondsLeft--;
+        const m = Math.floor(secondsLeft / 60);
+        const s = secondsLeft % 60;
+        roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+
+        if (secondsLeft <= 0) {
+            clearInterval(interval);
+            isJoiningOpen = false;
+            roomTimerEl.textContent = "CLOSED";
+            // Hide QR overlay when joining is closed
+            document.getElementById('qrOverlay').style.display = 'none';
+        }
+    }, 1000);
+});
+
+// Wheel Drawing
+function drawWheel() {
+    const n = participants.length || 1;
+    const arc = (Math.PI * 2) / n;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Gradient Background for wheel
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const radius = canvas.width / 2 - 20;
+
+    const sectorColors = ['#ff00ff', '#00ffff', '#39ff14', '#ffff00', '#ff0000', '#7a00ff'];
+
+    for (let i = 0; i < n; i++) {
+        const angle = rotation + i * arc;
+        ctx.beginPath();
+        ctx.fillStyle = sectorColors[i % sectorColors.length];
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, angle, angle + arc);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff22';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Labels
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(angle + arc / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 24px Inter";
+        const label = participants[i] ? participants[i].name : "Waiting...";
+        ctx.fillText(label, radius - 30, 10);
+        ctx.restore();
+    }
+
+    // Inner Circle for aesthetics
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 40, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+}
+
+// Initial draw
+drawWheel();
+
+// Spin Logic
+spinBtn.addEventListener('click', () => {
+    if (isSpinning) return;
+    isSpinning = true;
+    // Initial velocity - higher for faster spin
+    spinSpeed = 0.5 + Math.random() * 0.4;
+    animateSpin();
+});
+
+function animateSpin() {
+    if (spinSpeed > 0.001) {
+        rotation += spinSpeed;
+        spinSpeed *= 0.975; // Lower friction (was 0.985) for faster but distinct spin
+        drawWheel();
+        requestAnimationFrame(animateSpin);
+
+        // Play tick sound every few degrees
+        if (Math.floor(rotation * 10) % 2 === 0) {
+            const tick = document.getElementById('tickSound');
+            tick.currentTime = 0;
+            // Add a little pitch shift for fun
+            tick.playbackRate = 1 + (spinSpeed * 2);
+            tick.play().catch(() => { });
+        }
+    } else {
+        isSpinning = false;
+        determineWinner();
+    }
+}
+
+function determineWinner() {
+    const n = participants.length;
+    const arc = (Math.PI * 2) / n;
+    // Normalized rotation (0 to 2PI)
+    const normalized = (rotation % (Math.PI * 2));
+    // Pointer is at the top (1.5 PI)
+    // The sector under the pointer is: (1.5 PI - rotation)
+    let winnerIndex = Math.floor((1.5 * Math.PI - (rotation % (Math.PI * 2)) + (Math.PI * 10)) / arc) % n;
+
+    const winner = participants[winnerIndex];
+    showWinner(winner);
+}
+
+function showWinner(winner) {
+    winnerDisplay.textContent = winner.name;
+    winnerOverlay.style.display = 'flex';
+    document.getElementById('winSound').play();
+
+    // Celebrity Confetti
+    confetti({
+        particleCount: 200,
+        spread: 100,
+        origin: { y: 0.6 }
+    });
+
+    // Notify the winner on their device
+    winner.conn.send({ type: 'WIN' });
+}
+
+function closeWinner() {
+    winnerOverlay.style.display = 'none';
+}
+
+function resetWheel() {
+    participants = [];
+    updateUserList();
+    rotation = 0;
+    isJoiningOpen = false;
+
+    // Show QR overlay again
+    const qrOverlay = document.getElementById('qrOverlay');
+    qrOverlay.style.display = 'block';
+
+    startTimerBtn.disabled = false;
+    timePills.forEach(p => {
+        p.style.pointerEvents = 'auto';
+        p.classList.remove('active');
+    });
+    timePills[1].classList.add('active'); // Default to 1m
+
+    timerSeconds = 60;
+    const m = Math.floor(timerSeconds / 60);
+    const s = timerSeconds % 60;
+    roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    drawWheel();
+}
+
+document.getElementById('resetBtn').addEventListener('click', resetWheel);
+window.closeWinner = closeWinner;

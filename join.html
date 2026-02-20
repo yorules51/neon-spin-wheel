@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join the Wheel</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+</head>
+
+<body class="join-page">
+    <div class="container join-container">
+        <h1>JOIN WHEEL</h1>
+
+        <div id="joinForm" class="card">
+            <p style="margin-bottom: 1rem;">Enter your name to participate.</p>
+            <input type="text" id="userName" placeholder="Your Unique Name" maxlength="20">
+            <button id="joinBtn" style="width: 100%;">JOIN NOW</button>
+            <p id="joinStatus" style="margin-top: 1rem; font-size: 0.9rem;"></p>
+        </div>
+
+        <div id="waitScreen" class="card" style="display: none;">
+            <div class="timer" style="font-size: 1.5rem;">READY TO SPIN</div>
+            <p>You have joined as <strong id="displayJoinedName"></strong></p>
+            <p style="margin-top: 1rem; opacity: 0.7;">Watch the big screen to see who wins!</p>
+        </div>
+
+        <div id="winScreen" class="card winner-card" style="display: none; border-color: var(--accent);">
+            <h2 style="color: var(--accent); margin-bottom: 1rem;">🏆 YOU WON! 🏆</h2>
+            <p>Congratulations! Your name was selected.</p>
+            <div style="font-size: 5rem; margin: 1rem 0;">🎉</div>
+        </div>
+    </div>
+
+    <!-- Audio for winner -->
+    <audio id="winSound" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3"></audio>
+
+    <script src="join.js"></script>
+</body>
+
+</html>

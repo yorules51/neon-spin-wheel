@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Spin Wheel | Host</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <h1>SPIN & WIN</h1>
+
+        <div class="wheel-section">
+            <div class="wheel-container">
+                <div class="pointer"></div>
+                <canvas id="wheel" width="800" height="800"></canvas>
+
+                <!-- QR Overlay -->
+                <div id="qrOverlay" class="qr-overlay">
+                    <div class="card qr-card-mini">
+                        <h3>SCAN TO JOIN</h3>
+                        <div id="qrcode" class="qr-box-vivid">
+                            <p style="color: #666; font-size: 0.8rem;">Connecting...</p>
+                        </div>
+                        <div id="joinLinkContainer" class="join-link-mini">
+                            <a id="joinLinkText" href="#" target="_blank"></a>
+                            <button id="copyLinkBtn" class="copy-btn-mini">COPY</button>
+                        </div>
+                        <div class="timer" id="roomTimer">01:00</div>
+                        <button id="startTimerBtn">OPEN JOINING SESSION</button>
+                        <div class="timer-settings-mini">
+                            <div class="time-pill" data-value="30">30s</div>
+                            <div class="time-pill active" data-value="60">1m</div>
+                            <div class="time-pill" data-value="120">2m</div>
+                            <div class="time-pill" data-value="180">3m</div>
+                        </div>
+                        <p style="margin-top: 10px; font-size: 0.7rem; opacity: 0.6;">Select time then click Start</p>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <button id="spinBtn" disabled>SPIN NOW</button>
+                <button id="resetBtn" class="secondary-btn">RESET</button>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div class="card users-card">
+                <h3>Participants (<span id="userCount">0</span>)</h3>
+                <ul id="userList">
+                    <!-- Users will appear here -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="winnerOverlay" class="winner-overlay">
+        <h3>CONGRATULATIONS!</h3>
+        <div id="winnerDisplay" class="winner-name">WINNER NAME</div>
+        <button onclick="closeWinner()">PLAY AGAIN</button>
+    </div>
+
+    <!-- Audio Effects -->
+    <audio id="tickSound" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"></audio>
+    <audio id="winSound" src="https://community.reclaim.ai/sounds/tada.mp3"></audio>
+    <audio id="joinSound" src="https://assets.mixkit.co/active_storage/sfx/2016/2016-preview.mp3"></audio>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
