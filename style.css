@@ -17,32 +17,36 @@ body {
     background: #000000;
     color: var(--text);
     font-family: var(--font);
-    min-height: 100vh;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    /* One screen to fit all */
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    overflow-x: hidden;
+    justify-content: center;
 }
 
 .container {
-    max-width: 1200px;
-    width: 100%;
-    padding: 2rem;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2rem;
+    width: 100vw;
+    height: 100vh;
+    padding: 1rem;
+    box-sizing: border-box;
+    gap: 1rem;
+    position: relative;
 }
 
 h1 {
-    font-size: 3rem;
+    position: absolute;
+    top: 1rem;
+    left: 2rem;
+    font-size: 2rem;
     font-weight: 800;
     background: linear-gradient(to right, #fff, var(--accent));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    text-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
-    margin-bottom: 1rem;
+    margin: 0;
+    z-index: 5;
 }
 
 /* Glass Card */
@@ -50,22 +54,35 @@ h1 {
     background: var(--glass);
     backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 24px;
-    padding: 2rem;
+    border-radius: 20px;
+    padding: 1.5rem;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
 /* Spin Wheel Section */
+.wheel-section {
+    flex: 1;
+    /* Take up all remaining space */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding-right: 320px;
+    /* Leave space for the sidebar cards */
+}
+
 .wheel-container {
     position: relative;
-    width: 500px;
-    height: 500px;
+    width: min(95vh, 950px);
+    height: min(95vh, 950px);
 }
 
 canvas#wheel {
     width: 100%;
     height: 100%;
     filter: drop-shadow(0 0 30px rgba(157, 80, 187, 0.4));
+    cursor: pointer;
 }
 
 .pointer {
@@ -81,13 +98,11 @@ canvas#wheel {
     filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.5));
 }
 
-/* Controls */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    justify-content: center;
-    margin-top: 1rem;
+/* Sidebar Controls */
+.secondary-btn {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    font-weight: 800;
 }
 
 button {
@@ -125,32 +140,41 @@ select#timerSelect {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 50;
-    width: 60%;
+    z-index: 120;
+    width: min(90vw, 700px);
+    /* Wider for horizontal layout */
     animation: scaleIn 0.3s ease-out;
 }
 
-@keyframes scaleIn {
-    from {
-        transform: translate(-50%, -50%) scale(0.8);
-        opacity: 0;
-    }
-
-    to {
-        transform: translate(-50%, -50%) scale(1);
-        opacity: 1;
-    }
+.qr-card-mini {
+    background: rgba(255, 255, 255, 0.98);
+    border-radius: 20px;
+    padding: 1.5rem;
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    /* QR left, settings right */
+    gap: 1.5rem;
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7);
+    color: #333;
+    width: 100%;
+    box-sizing: border-box;
+    align-items: start;
 }
 
-.qr-card-mini {
-    background: rgba(255, 255, 255, 0.95);
-    border-radius: 30px;
-    padding: 1.5rem;
+.qr-column {
     display: flex;
     flex-direction: column;
     align-items: center;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 10px rgba(255, 255, 255, 0.2);
-    color: #333;
+    border-right: 1px solid #ddd;
+    padding-right: 1.5rem;
+}
+
+.settings-column {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    width: 100%;
 }
 
 .qr-card-mini h3 {
@@ -245,26 +269,82 @@ button:disabled {
     border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-/* Info Section */
+/* Relocated Info Cards to Sidebar */
+/* Info Sidebar Cards */
 .info-section {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2rem;
-    width: 100%;
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 320px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 1rem;
+    box-sizing: border-box;
+    z-index: 100;
 }
 
-.history-card ul {
-    list-style: none;
-    max-height: 200px;
+.history-card,
+.users-card {
+    flex: 1;
+    /* Both take half the screen height */
+    display: flex;
+    flex-direction: column;
+    background: rgba(20, 20, 20, 0.9);
+    border: 1px solid var(--primary);
+    border-radius: 15px;
+    padding: 1.2rem;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.history-card h3,
+.users-card h3 {
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 1rem;
+    color: var(--accent);
+}
+
+.history-card ul,
+.users-card ul {
+    flex: 1;
     overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0;
 }
 
-.history-card li {
+/* Custom Scrollbar for independent lists */
+ul::-webkit-scrollbar {
+    width: 6px;
+}
+
+ul::-webkit-scrollbar-thumb {
+    background: var(--primary);
+    border-radius: 10px;
+}
+
+.history-card ul,
+.users-card ul {
+    list-style: none;
+    flex: 1;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+}
+
+/* History and User List Items */
+.history-card li,
+.users-card li {
     padding: 0.8rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.6);
     font-weight: bold;
     transition: all 0.3s ease;
+    display: flex;
+    justify-content: space-between;
 }
 
 .history-card li.latest-winner {
@@ -300,18 +380,9 @@ button:disabled {
     margin: 1rem 0;
 }
 
-.users-card ul {
-    list-style: none;
-    max-height: 200px;
-    overflow-y: auto;
-}
+/* Handled above */
 
-.users-card li {
-    padding: 0.8rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    justify-content: space-between;
-}
+/* Handled above */
 
 /* Join Page Specific */
 .join-container {

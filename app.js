@@ -1,14 +1,14 @@
 const canvas = document.getElementById('wheel');
 const ctx = canvas.getContext('2d');
-const spinBtn = document.getElementById('spinBtn');
-const userListEl = document.getElementById('userList');
-const userCountEl = document.getElementById('userCount');
+const winnerDisplay = document.getElementById('winnerDisplay');
+const removeWinnerToggle = document.getElementById('removeWinnerToggle');
+const manualEntrySection = document.getElementById('manualEntrySection');
+const manualInput = document.getElementById('manualInput');
+const addManualBtn = document.getElementById('addManualBtn');
+const csvUpload = document.getElementById('csvUpload');
 const roomTimerEl = document.getElementById('roomTimer');
 const startTimerBtn = document.getElementById('startTimerBtn');
 const timePills = document.querySelectorAll('.time-pill');
-const winnerOverlay = document.getElementById('winnerOverlay');
-const winnerDisplay = document.getElementById('winnerDisplay');
-const removeWinnerToggle = document.getElementById('removeWinnerToggle');
 
 let participants = []; // { id, name, connection }
 let lastWinnerId = null;
@@ -143,6 +143,8 @@ function generateQRCode(id) {
 }
 
 function updateUserList() {
+    const userListEl = document.getElementById('userList');
+    const userCountEl = document.getElementById('userCount');
     userListEl.innerHTML = '';
     participants.forEach(p => {
         const li = document.createElement('li');
@@ -150,58 +152,105 @@ function updateUserList() {
         userListEl.appendChild(li);
     });
     userCountEl.textContent = participants.length;
-    spinBtn.disabled = participants.length < 1;
 }
 
 // Timer Pill Logic
 timePills.forEach(pill => {
     pill.addEventListener('click', () => {
         if (!isJoiningOpen) {
-            // Unlock ALL audio channels on first interaction
+            // Unlock ALL audio channels
             ['tickSound', 'winSound', 'joinSound', 'bgMusic', 'sessionMusic'].forEach(id => {
                 const a = document.getElementById(id);
                 if (a) {
-                    a.play().then(() => {
-                        a.pause();
-                        a.currentTime = 0;
-                    }).catch(() => { });
+                    a.play().then(() => { a.pause(); a.currentTime = 0; }).catch(() => { });
                 }
             });
 
             timePills.forEach(p => p.classList.remove('active'));
             pill.classList.add('active');
-            playDrums('bgMusic'); // Lobby drums
+            playDrums('bgMusic');
+
             timerSeconds = parseInt(pill.getAttribute('data-value'));
-            const m = Math.floor(timerSeconds / 60);
-            const s = timerSeconds % 60;
-            roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+
+            if (timerSeconds === 0) {
+                roomTimerEl.textContent = "ADD SELECTION";
+                manualEntrySection.style.display = 'block';
+            } else {
+                const m = Math.floor(timerSeconds / 60);
+                const s = timerSeconds % 60;
+                roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                manualEntrySection.style.display = 'none';
+            }
         }
     });
 });
 
 startTimerBtn.addEventListener('click', () => {
+    if (isJoiningOpen && timerSeconds === 0) {
+        // Handle CLOSE JOINING in No Limit mode
+        isJoiningOpen = false;
+        roomTimerEl.textContent = "CLOSED";
+        document.getElementById('qrOverlay').style.display = 'none';
+        startTimerBtn.style.display = 'none';
+        return;
+    }
+
     isJoiningOpen = true;
     startTimerBtn.disabled = true;
     timePills.forEach(p => p.style.pointerEvents = 'none');
-    let secondsLeft = timerSeconds;
 
     // Switch to Intense Session Drums
     playDrums('sessionMusic');
 
-    const interval = setInterval(() => {
-        secondsLeft--;
-        const m = Math.floor(secondsLeft / 60);
-        const s = secondsLeft % 60;
-        roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    if (timerSeconds > 0) {
+        let secondsLeft = timerSeconds;
+        const interval = setInterval(() => {
+            secondsLeft--;
+            const m = Math.floor(secondsLeft / 60);
+            const s = secondsLeft % 60;
+            roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 
-        if (secondsLeft <= 0) {
-            clearInterval(interval);
-            isJoiningOpen = false;
-            roomTimerEl.textContent = "CLOSED";
-            // Hide QR overlay when joining is closed
-            document.getElementById('qrOverlay').style.display = 'none';
-        }
-    }, 1000);
+            if (secondsLeft <= 0) {
+                clearInterval(interval);
+                isJoiningOpen = false;
+                roomTimerEl.textContent = "CLOSED";
+                document.getElementById('qrOverlay').style.display = 'none';
+            }
+        }, 1000);
+    } else {
+        // NO LIMIT / ADD SELECTION MODE: Stay open until manual close
+        roomTimerEl.textContent = "OPEN SESSION";
+        startTimerBtn.textContent = "CLOSE JOINING";
+        startTimerBtn.disabled = false;
+    }
+});
+
+// Manual Input Logic
+addManualBtn.addEventListener('click', () => {
+    const name = manualInput.value.trim();
+    if (name) {
+        participants.push({ id: 'manual-' + Date.now(), name: name, conn: { send: () => { } } });
+        manualInput.value = '';
+        updateUserList();
+        drawWheel();
+    }
+});
+
+// CSV Upload Logic
+csvUpload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const text = event.target.result;
+        const names = text.split(/\r?\n/).map(n => n.trim()).filter(n => n !== "");
+        names.forEach(name => {
+            participants.push({ id: 'csv-' + Math.random(), name: name, conn: { send: () => { } } });
+        });
+        updateUserList();
+        drawWheel();
+    };
+    reader.readAsText(file);
 });
 
 // Wheel Drawing
@@ -250,9 +299,13 @@ function drawWheel() {
 // Initial draw
 drawWheel();
 
-// Spin Logic
-spinBtn.addEventListener('click', () => {
-    if (isSpinning) return;
+// Spin Logic - Now triggered by clicking the canvas
+canvas.addEventListener('click', () => {
+    if (isSpinning || participants.length < 1 || isJoiningOpen) return;
+
+    // AUTO SHUFFLE before each spin for fairness/surprise
+    shuffleParticipants(false); // don't play sound during auto-shuffle
+
     isSpinning = true;
 
     // Fade out whatever is playing
@@ -266,7 +319,7 @@ spinBtn.addEventListener('click', () => {
 function animateSpin() {
     if (spinSpeed > 0.001) {
         rotation += spinSpeed;
-        spinSpeed *= 0.96; // Faster friction (was 0.975) for a shorter spin
+        spinSpeed *= 0.985; // Slower friction for agonizing anticipation
         drawWheel();
         requestAnimationFrame(animateSpin);
 
@@ -372,11 +425,13 @@ function resetWheel() {
     // Restart lobby background music
     playDrums('bgMusic');
 
-    // Show QR overlay again
+    // Show QR overlay and Reset Button
     const qrOverlay = document.getElementById('qrOverlay');
     qrOverlay.style.display = 'block';
-
+    startTimerBtn.style.display = 'inline-block';
     startTimerBtn.disabled = false;
+    startTimerBtn.textContent = "OPEN JOINING SESSION";
+
     timePills.forEach(p => {
         p.style.pointerEvents = 'auto';
         p.classList.remove('active');
@@ -389,6 +444,27 @@ function resetWheel() {
     roomTimerEl.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     drawWheel();
 }
+
+function shuffleParticipants(playSound = true) {
+    if (participants.length < 2) return;
+    for (let i = participants.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [participants[i], participants[j]] = [participants[j], participants[i]];
+    }
+    updateUserList();
+    drawWheel();
+    if (playSound) {
+        const joinSound = document.getElementById('joinSound');
+        if (joinSound) {
+            joinSound.currentTime = 0;
+            joinSound.playbackRate = 1.5;
+            joinSound.play().catch(() => { });
+        }
+    }
+}
+
+// Shuffle Logic Button
+document.getElementById('shuffleBtn').addEventListener('click', () => shuffleParticipants(true));
 
 document.getElementById('resetBtn').addEventListener('click', resetWheel);
 window.closeWinner = closeWinner;

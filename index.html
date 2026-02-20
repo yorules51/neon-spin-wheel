@@ -26,58 +26,74 @@
                 <!-- QR Overlay -->
                 <div id="qrOverlay" class="qr-overlay">
                     <div class="card qr-card-mini">
-                        <h3>SCAN TO JOIN</h3>
-                        <div id="qrcode" class="qr-box-vivid">
-                            <p style="color: #666; font-size: 0.8rem;">Connecting...</p>
+                        <div class="qr-column">
+                            <h3>SCAN TO JOIN</h3>
+                            <div id="qrcode" class="qr-box-vivid">
+                                <p style="color: #666; font-size: 0.8rem;">Connecting...</p>
+                            </div>
                         </div>
-                        <div id="joinLinkContainer" class="join-link-mini">
-                            <a id="joinLinkText" href="#" target="_blank"></a>
-                            <button id="copyLinkBtn" class="copy-btn-mini">COPY</button>
-                        </div>
-                        <div class="timer" id="roomTimer">01:00</div>
-                        <button id="startTimerBtn">OPEN JOINING SESSION</button>
-                        <div class="timer-settings-mini">
-                            <div class="time-pill" data-value="30">30s</div>
-                            <div class="time-pill active" data-value="60">1m</div>
-                            <div class="time-pill" data-value="120">2m</div>
-                            <div class="time-pill" data-value="180">3m</div>
-                        </div>
-                        <p style="margin-top: 10px; font-size: 0.7rem; opacity: 0.6;">Select time then click Start</p>
+                        <div class="settings-column">
+                            <div class="timer" id="roomTimer">01:00</div>
+                            <button id="startTimerBtn">OPEN JOINING SESSION</button>
+                            <div class="timer-settings-mini">
+                                <div class="time-pill" data-value="30">30s</div>
+                                <div class="time-pill active" data-value="60">1m</div>
+                                <div class="time-pill" data-value="180">3m</div>
+                                <div class="time-pill" id="noLimitPill" data-value="0">ADD SELECTION</div>
+                            </div>
+                            <p style="margin-top: 10px; font-size: 0.7rem; opacity: 0.6;">Select time or 'No Limit'</p>
 
-                        <div class="setting-item"
-                            style="margin-top: 15px; border-top: 1px solid #ddd; padding-top: 15px; width: 100%;">
-                            <label class="switch-container"
-                                style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 0.9rem; color: #333;">
-                                <span>Remove Winner?</span>
-                                <input type="checkbox" id="removeWinnerToggle"
-                                    style="width: 20px; height: 20px; accent-color: var(--primary);">
-                            </label>
-                            <p style="font-size: 0.6rem; opacity: 0.5; margin-top: 5px;">Prevents same person from
-                                winning twice.</p>
+                            <div class="setting-item"
+                                style="margin-top: 10px; border-top: 1px solid #ddd; padding-top: 10px; width: 100%;">
+                                <label class="switch-container"
+                                    style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 0.8rem; color: #333;">
+                                    <span>Remove After Win?</span>
+                                    <input type="checkbox" id="removeWinnerToggle"
+                                        style="width: 16px; height: 16px; accent-color: var(--primary);">
+                                </label>
+                            </div>
+
+                            <div id="manualEntrySection"
+                                style="display: none; width: 100%; margin-top: 10px; border-top: 1px solid #ddd; padding-top: 10px;">
+                                <h4 style="font-size: 0.8rem; margin-bottom: 5px;">Add Selection</h4>
+                                <div style="display: flex; gap: 5px;">
+                                    <input type="text" id="manualInput" placeholder="Selection..."
+                                        style="padding: 5px; font-size: 0.8rem; margin-bottom: 0;">
+                                    <button id="addManualBtn" style="padding: 5px 10px; font-size: 0.7rem;">ADD</button>
+                                </div>
+                                <div style="margin-top: 5px;">
+                                    <label for="csvUpload"
+                                        style="font-size: 0.7rem; cursor: pointer; color: var(--primary); text-decoration: underline;">CSV/Excel</label>
+                                    <input type="file" id="csvUpload" accept=".csv, .xlsx, .xls" style="display: none;">
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="controls">
-                <button id="spinBtn" disabled>SPIN NOW</button>
-                <button id="resetBtn" class="secondary-btn">RESET</button>
-            </div>
         </div>
 
         <div class="info-section">
-            <div class="card users-card">
-                <h3>Participants (<span id="userCount">0</span>)</h3>
-                <ul id="userList">
-                    <!-- Users will appear here -->
-                </ul>
-            </div>
-
             <div class="card history-card">
                 <h3>Winner History</h3>
                 <ul id="historyList">
                     <!-- History will appear here -->
                 </ul>
             </div>
+
+            <div class="card users-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="margin: 0;">Selections (<span id="userCount">0</span>)</h3>
+                    <button id="shuffleBtn" class="secondary-btn"
+                        style="padding: 5px 10px; font-size: 0.7rem; border-radius: 8px;">SHUFFLE</button>
+                </div>
+                <ul id="userList">
+                    <!-- Users will appear here -->
+                </ul>
+            </div>
+
+            <button id="resetBtn" class="secondary-btn" style="width: 100%; font-size: 0.8rem; padding: 0.6rem;">RESET
+                ALL</button>
         </div>
     </div>
 
@@ -93,9 +109,9 @@
     <audio id="winSound" src="https://assets.mixkit.co/active_storage/sfx/2018/2018-preview.mp3" preload="auto"></audio>
     <audio id="joinSound" src="https://assets.mixkit.co/active_storage/sfx/2180/2180-preview.mp3"
         preload="auto"></audio>
-    <audio id="bgMusic" src="https://assets.mixkit.co/active_storage/sfx/479/479-preview.mp3" loop
+    <audio id="bgMusic" src="https://assets.mixkit.co/active_storage/sfx/2298/2298-preview.mp3" loop
         preload="auto"></audio>
-    <audio id="sessionMusic" src="https://assets.mixkit.co/active_storage/sfx/479/479-preview.mp3" loop
+    <audio id="sessionMusic" src="https://assets.mixkit.co/active_storage/sfx/2298/2298-preview.mp3" loop
         preload="auto"></audio>
 
     <script src="app.js"></script>
