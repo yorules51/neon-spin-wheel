@@ -8,13 +8,45 @@ const startTimerBtn = document.getElementById('startTimerBtn');
 const timePills = document.querySelectorAll('.time-pill');
 const winnerOverlay = document.getElementById('winnerOverlay');
 const winnerDisplay = document.getElementById('winnerDisplay');
+const removeWinnerToggle = document.getElementById('removeWinnerToggle');
 
 let participants = []; // { id, name, connection }
+let lastWinnerId = null;
 let isSpinning = false;
 let rotation = 0;
 let spinSpeed = 0;
 let timerSeconds = 60; // Default join time
 let isJoiningOpen = false;
+let drumFade = null;
+let lastTickIndex = -1;
+
+function playDrums() {
+    const bg = document.getElementById('bgMusic');
+    if (!bg) return;
+    clearInterval(drumFade);
+    bg.play().catch(() => { });
+    drumFade = setInterval(() => {
+        if (bg.volume < 0.2) {
+            bg.volume = Math.min(0.2, bg.volume + 0.05);
+        } else {
+            clearInterval(drumFade);
+        }
+    }, 100);
+}
+
+function stopDrums() {
+    const bg = document.getElementById('bgMusic');
+    if (!bg) return;
+    clearInterval(drumFade);
+    drumFade = setInterval(() => {
+        if (bg.volume > 0.05) {
+            bg.volume = Math.max(0, bg.volume - 0.05);
+        } else {
+            bg.pause();
+            clearInterval(drumFade);
+        }
+    }, 80);
+}
 
 // Generate unique Room ID
 let roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -117,6 +149,7 @@ timePills.forEach(pill => {
 
             timePills.forEach(p => p.classList.remove('active'));
             pill.classList.add('active');
+            playDrums(); // Start drums on interaction
             timerSeconds = parseInt(pill.getAttribute('data-value'));
             const m = Math.floor(timerSeconds / 60);
             const s = timerSeconds % 60;
@@ -130,6 +163,9 @@ startTimerBtn.addEventListener('click', () => {
     startTimerBtn.disabled = true;
     timePills.forEach(p => p.style.pointerEvents = 'none');
     let secondsLeft = timerSeconds;
+
+    // Start background music
+    playDrums();
 
     const interval = setInterval(() => {
         secondsLeft--;
@@ -197,28 +233,40 @@ drawWheel();
 spinBtn.addEventListener('click', () => {
     if (isSpinning) return;
     isSpinning = true;
+
+    // Fade out background music for focus
+    stopDrums();
+
     // Initial velocity - higher for faster spin
-    spinSpeed = 0.5 + Math.random() * 0.4;
+    spinSpeed = 0.8 + Math.random() * 0.4;
     animateSpin();
 });
 
 function animateSpin() {
     if (spinSpeed > 0.001) {
         rotation += spinSpeed;
-        spinSpeed *= 0.975; // Lower friction (was 0.985) for faster but distinct spin
+        spinSpeed *= 0.96; // Faster friction (was 0.975) for a shorter spin
         drawWheel();
         requestAnimationFrame(animateSpin);
 
-        // Play tick sound every few degrees
-        if (Math.floor(rotation * 10) % 2 === 0) {
+        // Better Tick Sound logic: Tick when passing a sector line
+        const n = participants.length || 1;
+        const arc = (Math.PI * 2) / n;
+        // Pointer is at 1.5 PI (Top). Calculate current sector index under pointer
+        const currentTickIndex = Math.floor((1.5 * Math.PI - (rotation % (Math.PI * 2)) + (Math.PI * 10)) / arc) % n;
+
+        if (currentTickIndex !== lastTickIndex) {
             const tick = document.getElementById('tickSound');
             tick.currentTime = 0;
-            // Add a little pitch shift for fun
-            tick.playbackRate = 1 + (spinSpeed * 2);
+            tick.volume = 1.0; // Max out tick volume
+            // Pitch shift based on speed
+            tick.playbackRate = Math.min(2.5, 0.8 + (spinSpeed * 1.5));
             tick.play().catch(() => { });
+            lastTickIndex = currentTickIndex;
         }
     } else {
         isSpinning = false;
+        lastTickIndex = -1; // Reset for next spin
         determineWinner();
     }
 }
@@ -262,10 +310,24 @@ function showWinner(winner) {
 
     // Notify the winner on their device
     winner.conn.send({ type: 'WIN' });
+
+    // Store last winner for removal later if needed
+    lastWinnerId = winner.id;
 }
 
 function closeWinner() {
     winnerOverlay.style.display = 'none';
+
+    // Check if we should remove the winner from the wheel
+    if (removeWinnerToggle && removeWinnerToggle.checked && lastWinnerId) {
+        participants = participants.filter(p => p.id !== lastWinnerId);
+        updateUserList();
+        drawWheel();
+        lastWinnerId = null;
+    }
+
+    // Resume high tension drums
+    playDrums();
 }
 
 function resetWheel() {
@@ -281,6 +343,9 @@ function resetWheel() {
     roomId = 'SPIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
     peer = new Peer(roomId);
     initPeer();
+
+    // Restart background music
+    playDrums();
 
     // Show QR overlay again
     const qrOverlay = document.getElementById('qrOverlay');
